@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Dashboard</title>
+
+<link href="https://fonts.googleapis.com/css?family=Comfortaa&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<!-- SEARCH -->
+<div class="searchBar">
+    <div class="searchBox">
+        <input type="text" class="inputFeild" placeholder="Enter city">
+        <button onclick="fetchData()">🔍</button>
+    </div>
+</div>
+
+<!-- MAIN -->
+<div class="mainLayout">
+
+    <!-- LEFT -->
+    <div class="leftPanel">
+
+        <div class="card">
+            <h2 id="cityName">City</h2>
+            <h1><span id="cityTemp">0</span> °C</h1>
+            <p id="cityDesc">Description</p>
+            <hr>
+            <p id="date"></p>
+            <p id="time"></p>
+        </div>
+
+        <div class="card">
+            <h3>Next 5 Days</h3>
+            <div id="day0"></div>
+            <div id="day1"></div>
+            <div id="day2"></div>
+            <div id="day3"></div>
+            <div id="day4"></div>
+        </div>
+
+    </div>
+
+    <!-- RIGHT -->
+    <div class="rightPanel">
+
+        <!-- PRESSURE -->
+        <div class="row">
+            
+            <div class="card small">Pressure<br><b id="pressure">--</b> hPa</div>
+            <div class="card small">Humidity<br><b id="humidity">--</b> %</div>
+            <div class="card small">Wind<br><b id="wind">--</b> m/s</div>
+            <div class="card small">Feels Like<br><b id="feels">--</b> °C</div>
+        </div>
+
+        <!-- AQI -->
+        <div class="row">
+            <div class="card">
+                <h3>Air Quality</h3>
+                <div class="aqi">
+                    <span>PM2.5<br><b id="pm25">--</b></span>
+                    <span>SO2<br><b id="so2">--</b></span>
+                    <span>NO2<br><b id="no2">--</b></span>
+                    <span>O3<br><b id="o3">--</b></span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Sunrise & Sunset</h3>
+                <p id="sunrise"></p>
+                <p id="sunset"></p>
+            </div>
+        </div>
+
+        <!-- HOURLY -->
+        <div class="row">
+            <div class="card small" id="0am"></div>
+            <div class="card small" id="2am"></div>
+            <div class="card small" id="4am"></div>
+            <div class="card small" id="6am"></div>
+            <div class="card small" id="8am"></div>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.js"></script>
+
+<script>
+async function fetchData(){
+
+function formatDateTime(ts){
+return new Date(ts*1000).toLocaleString();
+}
+
+let cityName=document.getElementsByClassName('inputFeild')[0].value;
+
+let res=await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${cityName}&appid=f029a1815a85cc11742ba214aa8435d6&units=metric`);
+let data=await res.json();
+
+$('#cityName')[0].innerText=data.name;
+$('#cityTemp')[0].innerText=data.main.temp;
+$('#cityDesc')[0].innerText=data.weather[0].description;
+
+$('#pressure')[0].innerText=data.main.pressure;
+$('#humidity')[0].innerText=data.main.humidity;
+$('#wind')[0].innerText=data.wind.speed;
+$('#feels')[0].innerText=data.main.feels_like;
+
+let formattedDate=formatDateTime(data.dt);
+$('#date')[0].innerHTML=formattedDate.split(',')[0];
+$('#time')[0].innerHTML=formattedDate.split(',')[1];
+
+$('#sunrise')[0].innerHTML="Sunrise : "+formatDateTime(data.sys.sunrise);
+$('#sunset')[0].innerHTML="Sunset : "+formatDateTime(data.sys.sunset);
+
+let lat=data.coord.lat;
+let lon=data.coord.lon;
+
+/* AIR QUALITY */
+let air=await fetch(`https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=f029a1815a85cc11742ba214aa8435d6`);
+let airData=await air.json();
+let comp=airData.list[0].components;
+
+$('#pm25')[0].innerText=comp.pm2_5;
+$('#so2')[0].innerText=comp.so2;
+$('#no2')[0].innerText=comp.no2;
+$('#o3')[0].innerText=comp.o3;
+
+/* HOURLY + DAILY */
+let res2=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&daily=temperature_2m_max&timezone=auto`);
+let data2=await res2.json();
+
+let times=data2.hourly.time;
+let temps=data2.hourly.temperature_2m;
+let slots=[0,2,4,6,8];
+let now=new Date().getHours();
+
+for(let j=0;j<slots.length;j++){
+let index=(now+j*2)%times.length;
+let hour=new Date(times[index]).getHours();
+let temp=temps[index];
+document.getElementById(`${slots[j]}am`).innerHTML=`${hour}:00<br>${temp}°C`;
+}
+
+/* 5 DAYS */
+for(let i=0;i<5;i++){
+const d=new Date(data2.daily.time[i]);
+const day=d.toLocaleDateString("en-IN",{weekday:"short"});
+document.getElementById(`day${i}`).innerHTML=`${day} - ${data2.daily.temperature_2m_max[i]}°C`;
+}
+}
+</script>
+
+</body>
+</html>
